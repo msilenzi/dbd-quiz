@@ -8,7 +8,7 @@ Una aplicación web estática (SPA) para repasar y simular exámenes finales de 
 - **Modo simulacro:** preguntas al azar (10, 20, 30, 40, 50 o todas) sin corrección hasta el final. Podés navegar entre preguntas y cambiar respuestas antes de finalizar.
 - **Modo repaso:** arma la tanda (10, 20, 30, 40, 50 o todas) según tu historial: primero las que fallaste la última vez, después las que nunca viste, después las que más te cuestan (por porcentaje de error) y al final las dominadas (acertadas 2 o más veces seguidas). Corrige al instante, como la práctica.
 - **Resultado y revisión:** nota total, desglose por tema y revisión de cada pregunta con tu respuesta y la correcta.
-- **Explicaciones:** cada pregunta tiene una explicación breve de la respuesta. Cuando la respuesta es "algunas de las anteriores" o "hay más de una opción válida", indica cuáles son las correctas.
+- **Explicaciones:** cada pregunta tiene una explicación breve que va indicando a qué opción se refiere (por ejemplo, "Son correctas a y d: …" o "… no admite nulos (c)"). Cuando se conoce de dónde sale la respuesta (corrección de la cátedra, clave de respuestas, apunte de alumnos, etc.), se aclara en un párrafo aparte.
 - **Respuestas dudosas:** las preguntas con el campo `dudosa: true` muestran un aviso (⚠) al corregirlas: son respuestas sin confirmación oficial o en las que las fuentes se contradicen.
 - **Repasar errores:** al terminar podés practicar solo las preguntas que fallaste.
 - **Historial:** el navegador recuerda, por pregunta, cuántas veces acertaste y fallaste, el resultado de la última vez y los aciertos seguidos. Se usa en el modo repaso y en el filtro de las que fallaste la última vez.
@@ -30,6 +30,7 @@ Cada pregunta de `bancoPreguntas` (en `preguntas.js`) tiene esta forma:
 
 - `categoria`: `fundamentos`, `conceptual`, `logico`, `fisico`, `normalizacion`, `algebra`, `sql` o `seguridad`.
 - `correcta`: índice (desde 0) de la opción correcta.
+- `explicacion`: la explicación teórica y, opcionalmente, un segundo párrafo (separado por `\n\n`) con la procedencia de la respuesta.
 - `dudosa`: opcional, solo en las respuestas no confirmadas.
 - Los saltos de línea (`\n`) en el enunciado y en las opciones se respetan (se usan para esquemas de tablas y consultas SQL).
 
