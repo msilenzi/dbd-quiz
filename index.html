@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Quiz DBD</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            --fondo: #14171c; --texto: #e6e8eb; --tenue: #9aa3ad;
+            --borde: #3a414b; --fondo-suave: #1f242b; --superficie: #232932;
+            --acento: #5b9dff; --acento-fuerte: #2f6fdb; --elegida-bg: #1b2f4d;
+            --ok-bg: #12301f; --ok-fg: #7ddba3; --mal-bg: #3a1a1e; --mal-fg: #ff9aa2;
+            accent-color: var(--acento);
+        }
+        * { box-sizing: border-box; }
+        body { font-family: system-ui, sans-serif; max-width: 680px; margin: 0 auto; padding: 16px; line-height: 1.45; color: var(--texto); background: var(--fondo); }
+        h1 { font-size: 1.5rem; margin: 8px 0 16px; }
+        h2 { font-size: 1.15rem; margin: 0 0 12px; }
+        [hidden] { display: none !important; }
+        fieldset { border: 1px solid var(--borde); border-radius: 8px; padding: 12px 14px; margin: 0 0 14px; }
+        legend { font-weight: 600; padding: 0 4px; }
+        label { display: inline-flex; align-items: center; gap: 6px; margin: 4px 14px 4px 0; cursor: pointer; }
+        .ayuda { color: var(--tenue); font-size: .9rem; }
+        button { font: inherit; cursor: pointer; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--borde); background: var(--superficie); color: var(--texto); }
+        button:disabled { cursor: default; opacity: .55; }
+        button.primario { background: var(--acento-fuerte); border-color: var(--acento-fuerte); color: #fff; }
+        button.link { border: none; background: none; padding: 0; color: var(--acento); text-decoration: underline; }
+        .fila { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .entre { justify-content: space-between; }
+
+        /* Quiz */
+        .barra { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+        .meta { color: var(--tenue); font-size: .9rem; margin-bottom: 4px; }
+        .enunciado { font-size: 1.15rem; font-weight: 600; margin: 0 0 14px; white-space: pre-line; }
+        .opciones { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+        .opcion { text-align: left; width: 100%; padding: 10px 12px; background: var(--fondo-suave); border: 2px solid transparent; white-space: pre-line; }
+        .opcion:not(:disabled):hover { border-color: var(--borde); }
+        .opcion:disabled { opacity: 1; }
+        .opcion.elegida { border-color: var(--acento); background: var(--elegida-bg); }
+        .opcion.correcta { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok-fg); }
+        .opcion.incorrecta { background: var(--mal-bg); color: var(--mal-fg); border-color: var(--mal-fg); }
+        .opcion.correcta::after { content: "  ✓ correcta"; font-weight: 600; }
+        .opcion.incorrecta::after { content: "  ✗ tu respuesta"; font-weight: 600; }
+        .feedback { padding: 10px 12px; border-radius: 6px; margin-bottom: 14px; }
+        .feedback strong { display: block; }
+        .explicacion { margin: 6px 0 0; color: var(--texto); }
+        .dudosa { margin: 6px 0 0; color: var(--texto); font-size: .9rem; font-style: italic; }
+        .feedback.ok { background: var(--ok-bg); color: var(--ok-fg); }
+        .feedback.mal { background: var(--mal-bg); color: var(--mal-fg); }
+        .navegador { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 18px; }
+        .navegador button { min-width: 38px; padding: 4px 6px; font-size: .85rem; }
+        .navegador .respondida { background: var(--elegida-bg); border-color: var(--acento); }
+        .navegador .actual { outline: 2px solid var(--texto); outline-offset: 1px; }
+        kbd { font-size: .8rem; border: 1px solid var(--borde); border-radius: 3px; padding: 0 4px; background: var(--fondo-suave); }
+
+        /* Resultado */
+        .nota { font-size: 2rem; font-weight: 700; margin: 4px 0; }
+        table { border-collapse: collapse; width: 100%; margin: 12px 0 18px; }
+        th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--borde); }
+        td.num, th.num { text-align: right; }
+        .revision-item { border: 1px solid var(--borde); border-radius: 8px; padding: 12px; margin-bottom: 10px; }
+        .revision-item .opcion { cursor: default; padding: 6px 10px; }
+        .estado { font-weight: 600; }
+        .estado.ok { color: var(--ok-fg); }
+        .estado.mal { color: var(--mal-fg); }
+    </style>
+</head>
+<body>
+
+<h1>Repaso DBD</h1>
+
+<!-- ============ INICIO ============ -->
+<section id="pantalla-inicio">
+    <fieldset>
+        <legend>Modo</legend>
+        <label><input type="radio" name="modo" value="practica" checked> Práctica</label>
+        <label><input type="radio" name="modo" value="simulacro"> Simulacro</label>
+        <label><input type="radio" name="modo" value="repaso"> Repaso</label>
+        <p class="ayuda" id="ayuda-modo"></p>
+    </fieldset>
+
+    <fieldset>
+        <legend>Temas</legend>
+        <div id="lista-temas"></div>
+        <div class="fila" style="margin-top:6px">
+            <button type="button" class="link" id="temas-todos">Todos</button>
+            <button type="button" class="link" id="temas-ninguno">Ninguno</button>
+        </div>
+    </fieldset>
+
+    <fieldset>
+        <legend>Opciones</legend>
+        <label><input type="checkbox" id="solo-falladas"> <span>Solo las que fallé la última vez (<span id="cant-falladas">0</span>)</span></label><br>
+        <label><input type="checkbox" id="incluir-similares" autocomplete="off"> Incluir similares</label>
+        <p class="ayuda" style="margin:0 0 4px">Si está desactivada, aparece una sola variante de cada grupo de preguntas parecidas.</p>
+        <label id="opt-aleatorio"><input type="checkbox" id="aleatorio" checked> Orden aleatorio</label>
+        <label id="opt-cantidad">Cantidad:
+            <select id="cantidad">
+                <option value="10" selected>10</option>
+                <option value="20">20</option>
+                <option value="30">30</option>
+                <option value="40">40</option>
+                <option value="50">50</option>
+                <option value="0">Todas</option>
+            </select>
+        </label>
+    </fieldset>
+
+    <div class="fila entre">
+        <button type="button" class="primario" id="btn-empezar">Empezar</button>
+        <span class="ayuda" id="resumen-pool"></span>
+    </div>
+
+    <p class="ayuda" id="historial-info" style="margin-top:24px"></p>
+</section>
+
+<!-- ============ QUIZ ============ -->
+<section id="pantalla-quiz" hidden>
+    <div class="barra">
+        <strong id="progreso"></strong>
+        <span id="marcador" class="ayuda"></span>
+        <button type="button" id="btn-terminar">Terminar</button>
+    </div>
+
+    <div class="meta" id="meta"></div>
+    <p class="enunciado" id="enunciado"></p>
+    <div class="opciones" id="opciones" role="group" aria-labelledby="enunciado"></div>
+    <div id="feedback" aria-live="polite"></div>
+
+    <div class="fila entre">
+        <button type="button" id="btn-anterior">← Anterior</button>
+        <button type="button" class="primario" id="btn-siguiente">Siguiente →</button>
+    </div>
+
+    <div class="navegador" id="navegador" aria-label="Ir a pregunta"></div>
+
+    <p class="ayuda" style="margin-top:18px">
+        Teclado: <kbd>a</kbd>–<kbd>i</kbd> o <kbd>1</kbd>–<kbd>9</kbd> para elegir,
+        <kbd>←</kbd> <kbd>→</kbd> para moverte, <kbd>Enter</kbd> para avanzar.
+    </p>
+</section>
+
+<!-- ============ RESULTADO ============ -->
+<section id="pantalla-resultado" hidden>
+    <h2 id="titulo-resultado">Resultado</h2>
+    <div class="nota" id="nota"></div>
+    <div id="detalle-nota" class="ayuda"></div>
+
+    <table id="tabla-temas">
+        <thead><tr><th>Tema</th><th class="num">Correctas</th><th class="num">%</th></tr></thead>
+        <tbody></tbody>
+    </table>
+
+    <div class="fila">
+        <button type="button" class="primario" id="btn-repasar"></button>
+        <button type="button" id="btn-inicio">Volver al inicio</button>
+    </div>
+
+    <h2 style="margin-top:28px">Revisión</h2>
+    <label><input type="checkbox" id="solo-errores" checked> Mostrar solo incorrectas / sin responder</label>
+    <div id="revision" style="margin-top:10px"></div>
+</section>
+
+<script src="preguntas.js"></script>
+<script>
+(() => {
+    // ---------- Utilidades ----------
+    const $ = id => document.getElementById(id);
+    const letra = i => String.fromCharCode(97 + i);
+    const NOMBRES = {
+        fundamentos: "Conceptos fundamentales", conceptual: "Modelo conceptual", logico: "Modelo lógico", fisico: "Modelo físico",
+        normalizacion: "Normalización", algebra: "Álgebra relacional", sql: "SQL", seguridad: "Seguridad e integridad de datos"
+    };
+    const AVISO_DUDOSA = "⚠ Respuesta dudosa o sin confirmación oficial: tomala con pinzas.";
+    const nombreCat = c => NOMBRES[c] || c;
+    const CATEGORIAS = [...new Set(bancoPreguntas.map(p => p.categoria))];
+
+    function mezclar(arr) { // Fisher–Yates
+        const a = [...arr];
+        for (let i = a.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+    }
+
+    // ---------- Grupos de similares ----------
+    const IDS = new Set(bancoPreguntas.map(p => p.id));
+    const grupoDe = new Map(); // id -> índice del grupo
+    (typeof gruposSimilares !== "undefined" ? gruposSimilares : []).forEach((g, gi) => g.forEach(id => {
+        if (!IDS.has(id)) console.warn(`gruposSimilares: la pregunta #${id} no existe`);
+        else if (grupoDe.has(id)) console.warn(`gruposSimilares: la pregunta #${id} está en más de un grupo`);
+        else grupoDe.set(id, gi);
+    }));
+    const claveGrupo = p => grupoDe.has(p.id) ? "g" + grupoDe.get(p.id) : "u" + p.id;
+    const incluirSimilares = () => $("incluir-similares").checked;
+
+    // Una variante al azar por grupo, conservando el orden original de la lista.
+    function unoPorGrupo(preguntas) {
+        const elegidas = new Map();
+        mezclar(preguntas).forEach(p => { if (!elegidas.has(claveGrupo(p))) elegidas.set(claveGrupo(p), p); });
+        const set = new Set(elegidas.values());
+        return preguntas.filter(p => set.has(p));
+    }
+
+    function el(tag, props = {}, ...hijos) {
+        const e = document.createElement(tag);
+        Object.assign(e, props);
+        hijos.forEach(h => e.append(h));
+        return e;
+    }
+
+    function mostrarPantalla(nombre) {
+        ["inicio", "quiz", "resultado"].forEach(n => $("pantalla-" + n).hidden = n !== nombre);
+        window.scrollTo(0, 0);
+    }
+
+    // ---------- Historial (localStorage) ----------
+    const HKEY = "dbdquiz.historial.v1";
+    let historial = {};
+    try { historial = JSON.parse(localStorage.getItem(HKEY)) || {}; } catch { historial = {}; }
+    function guardarHistorial() { try { localStorage.setItem(HKEY, JSON.stringify(historial)); } catch {} }
+    function registrar(id, ok) {
+        const r = historial[id] || { ok: 0, mal: 0 };
+        ok ? r.ok++ : r.mal++;
+        r.racha = ok ? racha(r) + 1 : 0;
+        r.ultima = ok;
+        historial[id] = r;
+        guardarHistorial();
+    }
+    const pl = (n, sing, plur) => `${n} ${n === 1 ? sing : plur}`;
+    const fallo = p => historial[p.id] && historial[p.id].ultima === false;
+    // Aciertos seguidos. Los registros anteriores a este campo solo saben si la última fue acierto.
+    function racha(r) { return r.racha ?? (r.ultima ? 1 : 0); }
+
+    // ---------- Prioridad para el modo repaso ----------
+    // 0: fallada la última vez · 1: nunca vista · 2: sin dominar · 3: dominada (2+ aciertos seguidos)
+    const NIVELES = ["fallada", "nueva", "sin dominar", "dominada"];
+    function nivel(p) {
+        const r = historial[p.id];
+        if (!r) return 1;
+        if (r.ultima === false) return 0;
+        return racha(r) >= 2 ? 3 : 2;
+    }
+    const tasaError = p => { const r = historial[p.id]; return r ? r.mal / (r.ok + r.mal) : 0; };
+
+    // Ordena por nivel y, dentro del nivel, por tasa de error; los empates quedan al azar.
+    // Si no se incluyen similares, de cada grupo queda la variante más prioritaria.
+    function priorizar(preguntas) {
+        let lista = mezclar(preguntas).sort((a, b) => nivel(a) - nivel(b) || tasaError(b) - tasaError(a));
+        if (!incluirSimilares()) {
+            const vistos = new Set();
+            lista = lista.filter(p => !vistos.has(claveGrupo(p)) && vistos.add(claveGrupo(p)));
+        }
+        return lista;
+    }
+    const corrigeAlInstante = modo => modo !== "simulacro";
+
+    // ---------- Pantalla de inicio ----------
+    const listaTemas = $("lista-temas");
+    CATEGORIAS.forEach(c => {
+        const n = bancoPreguntas.filter(p => p.categoria === c).length;
+        const cb = el("input", { type: "checkbox", value: c, checked: true });
+        listaTemas.append(el("label", {}, cb, ` ${nombreCat(c)} (${n})`));
+    });
+
+    const modoActual = () => document.querySelector('input[name="modo"]:checked').value;
+    const temasElegidos = () => [...listaTemas.querySelectorAll("input:checked")].map(i => i.value);
+
+    function poolInicio() {
+        const temas = temasElegidos();
+        const soloFalladas = $("solo-falladas").checked;
+        return bancoPreguntas.filter(p => temas.includes(p.categoria) && (!soloFalladas || fallo(p)));
+    }
+
+    function actualizarInicio() {
+        const modo = modoActual();
+        $("ayuda-modo").textContent = {
+            practica: "Ves si acertaste apenas elegís una opción.",
+            simulacro: "Respondés todo sin ver la corrección; al finalizar ves la nota y la revisión.",
+            repaso: "Según tu historial: primero las que fallaste la última vez, después las que nunca viste, después las que más te cuestan y al final las que acertaste 2 o más veces seguidas. Ves si acertaste apenas elegís.",
+        }[modo];
+        $("opt-aleatorio").hidden = modo !== "practica";
+        $("opt-cantidad").hidden = modo === "practica";
+
+        const nFalladas = bancoPreguntas.filter(fallo).length;
+        $("cant-falladas").textContent = nFalladas;
+        $("solo-falladas").disabled = nFalladas === 0;
+        if (nFalladas === 0) $("solo-falladas").checked = false;
+
+        const pool = poolInicio();
+        const disponibles = incluirSimilares() ? pool.length : new Set(pool.map(claveGrupo)).size;
+        const omitidas = pool.length - disponibles;
+        let n = disponibles;
+        if (modo !== "practica") {
+            const cant = +$("cantidad").value;
+            if (cant) n = Math.min(cant, n);
+        }
+        let resumen = `${n} pregunta${n === 1 ? "" : "s"}` + (omitidas ? ` (${pl(omitidas, "similar omitida", "similares omitidas")})` : "");
+        if (modo === "repaso" && n > 0) {
+            const porNivel = NIVELES.map(() => 0);
+            priorizar(pool).slice(0, n).forEach(p => porNivel[nivel(p)]++);
+            const plurales = ["falladas", "nuevas", "sin dominar", "dominadas"];
+            resumen += ": " + porNivel.map((k, i) => k && `${k} ${k === 1 ? NIVELES[i] : plurales[i]}`).filter(Boolean).join(", ");
+        }
+        $("resumen-pool").textContent = pool.length === 0 ? "No hay preguntas con esos filtros." : resumen;
+        $("btn-empezar").disabled = pool.length === 0;
+
+        const vistas = Object.keys(historial).length;
+        const hi = $("historial-info");
+        hi.replaceChildren();
+        if (vistas > 0) {
+            const dominadas = bancoPreguntas.filter(p => nivel(p) === 3).length;
+            hi.append(`Historial en este navegador: respondiste ${vistas} de ${bancoPreguntas.length} preguntas, ${nFalladas} fallada${nFalladas === 1 ? "" : "s"} la última vez, ${pl(dominadas, "dominada", "dominadas")}. `);
+            const borrar = el("button", { type: "button", className: "link", textContent: "Borrar historial" });
+            borrar.onclick = () => {
+                if (!confirm("¿Borrar todo el historial de respuestas?")) return;
+                historial = {}; guardarHistorial(); actualizarInicio();
+            };
+            hi.append(borrar);
+        }
+    }
+
+    $("pantalla-inicio").addEventListener("change", actualizarInicio);
+    $("temas-todos").onclick = () => { listaTemas.querySelectorAll("input").forEach(i => i.checked = true); actualizarInicio(); };
+    $("temas-ninguno").onclick = () => { listaTemas.querySelectorAll("input").forEach(i => i.checked = false); actualizarInicio(); };
+
+    $("btn-empezar").onclick = () => {
+        const modo = modoActual();
+        let preguntas = poolInicio();
+        if (modo === "repaso") {
+            // La prioridad decide cuáles entran; el orden dentro de la tanda es aleatorio.
+            const cant = +$("cantidad").value;
+            preguntas = priorizar(preguntas);
+            empezar(mezclar(cant ? preguntas.slice(0, cant) : preguntas), modo);
+            return;
+        }
+        if (!incluirSimilares()) preguntas = unoPorGrupo(preguntas);
+        if (modo === "practica") {
+            if ($("aleatorio").checked) preguntas = mezclar(preguntas);
+        } else {
+            preguntas = mezclar(preguntas);
+            const cant = +$("cantidad").value;
+            if (cant) preguntas = preguntas.slice(0, cant);
+        }
+        empezar(preguntas, modo);
+    };
+
+    // ---------- Quiz ----------
+    let estado = null; // { modo, preguntas, idx, respuestas: Map<id, indice>, terminado }
+
+    function empezar(preguntas, modo) {
+        estado = { modo, preguntas, idx: 0, respuestas: new Map(), terminado: false };
+        mostrarPantalla("quiz");
+        renderPregunta();
+    }
+
+    function marcarOpcion(boton, i, p, resp, revelar) {
+        if (revelar) {
+            if (i === p.correcta) boton.classList.add("correcta");
+            else if (i === resp) boton.classList.add("incorrecta");
+        } else if (i === resp) {
+            boton.classList.add("elegida");
+        }
+    }
+
+    function renderPregunta() {
+        const { modo, preguntas, idx, respuestas } = estado;
+        const p = preguntas[idx];
+        const resp = respuestas.get(p.id);
+        const revelar = corrigeAlInstante(modo) && resp !== undefined;
+        const n = preguntas.length;
+
+        $("progreso").textContent = `Pregunta ${idx + 1} de ${n}`;
+        if (corrigeAlInstante(modo)) {
+            const ok = preguntas.filter(q => respuestas.get(q.id) === q.correcta).length;
+            $("marcador").textContent = `✓ ${ok}   ✗ ${respuestas.size - ok}`;
+        } else {
+            $("marcador").textContent = `${respuestas.size}/${n} respondidas`;
+        }
+
+        $("meta").textContent = `${nombreCat(p.categoria)} · #${p.id}`;
+        $("enunciado").textContent = p.pregunta;
+
+        const cont = $("opciones");
+        cont.replaceChildren();
+        p.opciones.forEach((texto, i) => {
+            const b = el("button", { type: "button", className: "opcion", textContent: texto, disabled: revelar });
+            b.setAttribute("aria-pressed", String(i === resp));
+            marcarOpcion(b, i, p, resp, revelar);
+            b.onclick = () => elegir(i);
+            cont.append(b);
+        });
+
+        const fb = $("feedback");
+        fb.replaceChildren();
+        fb.className = "";
+        if (revelar) {
+            const ok = resp === p.correcta;
+            fb.className = "feedback " + (ok ? "ok" : "mal");
+            fb.append(el("strong", { textContent: ok ? "✓ Correcto" : `✗ Incorrecto. La respuesta correcta es la ${letra(p.correcta)}.` }));
+            if (p.explicacion) fb.append(el("p", { className: "explicacion", textContent: p.explicacion }));
+            if (p.dudosa) fb.append(el("p", { className: "dudosa", textContent: AVISO_DUDOSA }));
+        }
+
+        $("btn-anterior").disabled = idx === 0;
+        const ultima = idx === n - 1;
+        $("btn-siguiente").textContent = ultima
+            ? (corrigeAlInstante(modo) ? "Ver resumen" : "Finalizar")
+            : "Siguiente →";
+
+        const nav = $("navegador");
+        nav.replaceChildren();
+        nav.hidden = modo !== "simulacro";
+        if (modo === "simulacro") {
+            preguntas.forEach((q, i) => {
+                const b = el("button", { type: "button", textContent: i + 1 });
+                if (respuestas.has(q.id)) b.classList.add("respondida");
+                if (i === idx) { b.classList.add("actual"); b.setAttribute("aria-current", "true"); }
+                b.onclick = () => irA(i);
+                nav.append(b);
+            });
+        }
+    }
+
+    function elegir(i) {
+        const p = estado.preguntas[estado.idx];
+        if (i < 0 || i >= p.opciones.length) return;
+        if (corrigeAlInstante(estado.modo)) {
+            if (estado.respuestas.has(p.id)) return; // en práctica y repaso la primera respuesta es la que cuenta
+            estado.respuestas.set(p.id, i);
+            registrar(p.id, i === p.correcta);
+        } else {
+            estado.respuestas.set(p.id, i);
+        }
+        renderPregunta();
+    }
+
+    function irA(i) {
+        if (i < 0 || i >= estado.preguntas.length) return;
+        estado.idx = i;
+        renderPregunta();
+        window.scrollTo(0, 0);
+    }
+
+    function siguiente() {
+        if (estado.idx < estado.preguntas.length - 1) irA(estado.idx + 1);
+        else terminar();
+    }
+
+    function terminar() {
+        const { modo, preguntas, respuestas } = estado;
+        if (modo === "simulacro") {
+            const faltan = preguntas.length - respuestas.size;
+            const msg = faltan > 0
+                ? `Te quedan ${faltan} sin responder (cuentan como incorrectas). ¿Finalizar igual?`
+                : "¿Finalizar el simulacro y ver la corrección?";
+            if (!confirm(msg)) return;
+            preguntas.forEach(p => { if (respuestas.has(p.id)) registrar(p.id, respuestas.get(p.id) === p.correcta); });
+        } else if (respuestas.size === 0) {
+            if (confirm("No respondiste ninguna pregunta. ¿Volver al inicio?")) volverInicio();
+            return;
+        }
+        estado.terminado = true;
+        renderResultado();
+    }
+
+    $("btn-anterior").onclick = () => irA(estado.idx - 1);
+    $("btn-siguiente").onclick = siguiente;
+    $("btn-terminar").onclick = terminar;
+
+    document.addEventListener("keydown", e => {
+        if ($("pantalla-quiz").hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.target.closest && e.target.closest("button") && e.key === "Enter") return; // dejar que el botón enfocado actúe
+        const k = e.key.toLowerCase();
+        if (/^[a-i]$/.test(k)) elegir(k.charCodeAt(0) - 97);
+        else if (/^[1-9]$/.test(k)) elegir(+k - 1);
+        else if (e.key === "ArrowRight" || e.key === "Enter") siguiente();
+        else if (e.key === "ArrowLeft") irA(estado.idx - 1);
+        else return;
+        e.preventDefault();
+    });
+
+    window.addEventListener("beforeunload", e => {
+        if (estado && !estado.terminado && estado.modo === "simulacro" && estado.respuestas.size > 0) {
+            e.preventDefault();
+            e.returnValue = "";
+        }
+    });
+
+    // ---------- Resultado ----------
+    function renderResultado() {
+        const { modo, preguntas, respuestas } = estado;
+        // En práctica y repaso se evalúan solo las respondidas; en simulacro, todas.
+        const evaluadas = corrigeAlInstante(modo) ? preguntas.filter(p => respuestas.has(p.id)) : preguntas;
+        const esOk = p => respuestas.get(p.id) === p.correcta;
+        const ok = evaluadas.filter(esOk).length;
+        const sinResp = evaluadas.filter(p => !respuestas.has(p.id)).length;
+        const total = evaluadas.length;
+
+        $("titulo-resultado").textContent = { practica: "Resumen de la práctica", simulacro: "Resultado del simulacro", repaso: "Resumen del repaso" }[modo];
+        $("nota").textContent = `${ok} / ${total}  (${Math.round(100 * ok / total)}%)`;
+        let detalle = `${pl(ok, "correcta", "correctas")}, ${pl(total - ok - sinResp, "incorrecta", "incorrectas")}`;
+        if (sinResp) detalle += `, ${sinResp} sin responder`;
+        if (corrigeAlInstante(modo) && total < preguntas.length) detalle += ` · ${preguntas.length - total} sin ver`;
+        $("detalle-nota").textContent = detalle + ".";
+
+        const tbody = $("tabla-temas").tBodies[0];
+        tbody.replaceChildren();
+        CATEGORIAS.forEach(c => {
+            const delTema = evaluadas.filter(p => p.categoria === c);
+            if (!delTema.length) return;
+            const k = delTema.filter(esOk).length;
+            tbody.append(el("tr", {},
+                el("td", { textContent: nombreCat(c) }),
+                el("td", { className: "num", textContent: `${k} / ${delTema.length}` }),
+                el("td", { className: "num", textContent: Math.round(100 * k / delTema.length) + "%" })));
+        });
+
+        const errores = evaluadas.filter(p => !esOk(p));
+        const br = $("btn-repasar");
+        br.textContent = errores.length === 0 ? "¡Sin errores!"
+            : errores.length === 1 ? "Repasar la incorrecta" : `Repasar las ${errores.length} incorrectas`;
+        br.disabled = errores.length === 0;
+        br.onclick = () => empezar(errores, "practica");
+
+        const revision = $("revision");
+        const soloErrores = $("solo-errores").checked;
+        revision.replaceChildren();
+        evaluadas.forEach(p => {
+            const resp = respuestas.get(p.id);
+            const bien = resp === p.correcta;
+            if (soloErrores && bien) return;
+            const numero = preguntas.indexOf(p) + 1;
+            const estadoTxt = resp === undefined ? "Sin responder" : bien ? "✓ Correcta" : "✗ Incorrecta";
+            const item = el("div", { className: "revision-item" },
+                el("div", { className: "meta" },
+                    el("span", { className: "estado " + (bien ? "ok" : "mal"), textContent: estadoTxt }),
+                    ` · Pregunta ${numero} · ${nombreCat(p.categoria)} · #${p.id}`),
+                el("p", { className: "enunciado", textContent: p.pregunta }));
+            const ops = el("div", { className: "opciones" });
+            p.opciones.forEach((texto, i) => {
+                const d = el("div", { className: "opcion", textContent: texto });
+                marcarOpcion(d, i, p, resp, true);
+                ops.append(d);
+            });
+            item.append(ops);
+            if (p.explicacion) item.append(el("p", { className: "explicacion" }, el("strong", { textContent: "Explicación: " }), p.explicacion));
+            if (p.dudosa) item.append(el("p", { className: "dudosa", textContent: AVISO_DUDOSA }));
+            revision.append(item);
+        });
+        if (!revision.children.length) revision.append(el("p", { className: "ayuda", textContent: "No hay errores para mostrar." }));
+
+        mostrarPantalla("resultado");
+    }
+
+    $("solo-errores").addEventListener("change", renderResultado);
+
+    function volverInicio() {
+        estado = null;
+        actualizarInicio();
+        mostrarPantalla("inicio");
+    }
+    $("btn-inicio").onclick = volverInicio;
+
+    actualizarInicio();
+})();
+</script>
+</body>
+</html>
