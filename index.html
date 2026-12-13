@@ -94,6 +94,8 @@
         <label><input type="checkbox" id="solo-falladas"> <span>Solo las que fallé la última vez (<span id="cant-falladas">0</span>)</span></label><br>
         <label><input type="checkbox" id="incluir-similares" autocomplete="off"> Incluir similares</label>
         <p class="ayuda" style="margin:0 0 4px">Si está desactivada, aparece una sola variante de cada grupo de preguntas parecidas.</p>
+        <label><input type="checkbox" id="excluir-dudosas" autocomplete="off"> <span>Excluir dudosas (<span id="cant-dudosas">0</span>)</span></label>
+        <p class="ayuda" style="margin:0 0 4px">Deja afuera las preguntas cuya respuesta no confirmó la cátedra o en las que las fuentes se contradicen.</p>
         <label id="opt-aleatorio"><input type="checkbox" id="aleatorio" checked> Orden aleatorio</label>
         <label id="opt-cantidad">Cantidad:
             <select id="cantidad">
@@ -271,7 +273,8 @@
     function poolInicio() {
         const temas = temasElegidos();
         const soloFalladas = $("solo-falladas").checked;
-        return bancoPreguntas.filter(p => temas.includes(p.categoria) && (!soloFalladas || fallo(p)));
+        const sinDudosas = $("excluir-dudosas").checked;
+        return bancoPreguntas.filter(p => temas.includes(p.categoria) && (!soloFalladas || fallo(p)) && (!sinDudosas || !p.dudosa));
     }
 
     function actualizarInicio() {
@@ -288,6 +291,7 @@
         $("cant-falladas").textContent = nFalladas;
         $("solo-falladas").disabled = nFalladas === 0;
         if (nFalladas === 0) $("solo-falladas").checked = false;
+        $("cant-dudosas").textContent = bancoPreguntas.filter(p => temasElegidos().includes(p.categoria) && p.dudosa).length;
 
         const pool = poolInicio();
         const disponibles = incluirSimilares() ? pool.length : new Set(pool.map(claveGrupo)).size;
