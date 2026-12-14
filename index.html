@@ -64,6 +64,10 @@
         .estado { font-weight: 600; }
         .estado.ok { color: var(--ok-fg); }
         .estado.mal { color: var(--mal-fg); }
+
+        /* Sesión en curso */
+        .en-curso { border: 1px solid var(--acento); border-radius: 8px; padding: 12px 14px; margin: 0 0 14px; background: var(--elegida-bg); }
+        .en-curso p { margin: 0 0 8px; }
     </style>
 </head>
 <body>
@@ -72,6 +76,14 @@
 
 <!-- ============ INICIO ============ -->
 <section id="pantalla-inicio">
+    <div class="en-curso" id="en-curso" hidden>
+        <p id="en-curso-info"></p>
+        <div class="fila">
+            <button type="button" class="primario" id="btn-continuar">Continuar</button>
+            <button type="button" class="link" id="btn-descartar">Descartar</button>
+        </div>
+    </div>
+
     <fieldset>
         <legend>Modo</legend>
         <label><input type="radio" name="modo" value="practica" checked> Práctica</label>
@@ -122,7 +134,10 @@
     <div class="barra">
         <strong id="progreso"></strong>
         <span id="marcador" class="ayuda"></span>
-        <button type="button" id="btn-terminar">Terminar</button>
+        <span class="fila">
+            <button type="button" id="btn-pausar" title="Volver al inicio; podés continuar después">Pausar</button>
+            <button type="button" id="btn-terminar">Terminar</button>
+        </span>
     </div>
 
     <div class="meta" id="meta"></div>
@@ -258,6 +273,45 @@
         return lista;
     }
     const corrigeAlInstante = modo => modo !== "simulacro";
+    const NOMBRE_MODO = { practica: "Práctica", simulacro: "Simulacro", repaso: "Repaso" };
+
+    // ---------- Sesión en curso (localStorage) ----------
+    // Se guarda en cada paso para poder continuarla después de cerrar la pestaña.
+    const SKEY = "dbdquiz.sesion.v1";
+    function guardarSesion() {
+        if (!estado) return;
+        const { modo, preguntas, idx, respuestas } = estado;
+        try { localStorage.setItem(SKEY, JSON.stringify({ modo, ids: preguntas.map(p => p.id), idx, respuestas: [...respuestas] })); } catch {}
+    }
+    function borrarSesion() { try { localStorage.removeItem(SKEY); } catch {} }
+
+    // Devuelve la sesión guardada si queda algo por hacer, o null.
+    // Las preguntas que ya no están en el banco se descartan.
+    function sesionGuardada() {
+        let s;
+        try { s = JSON.parse(localStorage.getItem(SKEY)); } catch { return null; }
+        if (!s || !NOMBRE_MODO[s.modo] || !Array.isArray(s.ids)) return null;
+        const porId = new Map(bancoPreguntas.map(p => [p.id, p]));
+        const preguntas = s.ids.map(id => porId.get(id)).filter(Boolean);
+        const ids = new Set(preguntas.map(p => p.id));
+        const respuestas = new Map((Array.isArray(s.respuestas) ? s.respuestas : [])
+            .filter(([id, i]) => ids.has(id) && Number.isInteger(i) && i >= 0 && i < porId.get(id).opciones.length));
+        if (!preguntas.length) return null;
+        // En práctica y repaso, si ya respondió todo no queda nada por continuar.
+        if (corrigeAlInstante(s.modo) && respuestas.size === preguntas.length) return null;
+        const idx = Math.min(Math.max(0, Number.isInteger(s.idx) ? s.idx : 0), preguntas.length - 1);
+        return { modo: s.modo, preguntas, idx, respuestas, terminado: false };
+    }
+
+    function describirSesion(s) {
+        const n = s.preguntas.length, r = s.respuestas.size;
+        let txt = `${NOMBRE_MODO[s.modo]} en curso: ${r} de ${n} respondida${n === 1 ? "" : "s"}`;
+        if (corrigeAlInstante(s.modo) && r > 0) {
+            const ok = s.preguntas.filter(p => s.respuestas.get(p.id) === p.correcta).length;
+            txt += ` (✓ ${ok}  ✗ ${r - ok})`;
+        }
+        return txt + `, ibas por la ${s.idx + 1}.`;
+    }
 
     // ---------- Pantalla de inicio ----------
     const listaTemas = $("lista-temas");
@@ -278,6 +332,10 @@
     }
 
     function actualizarInicio() {
+        const pendiente = sesionGuardada();
+        $("en-curso").hidden = !pendiente;
+        if (pendiente) $("en-curso-info").textContent = describirSesion(pendiente);
+
         const modo = modoActual();
         $("ayuda-modo").textContent = {
             practica: "Ves si acertaste apenas elegís una opción.",
@@ -327,6 +385,19 @@
     }
 
     $("pantalla-inicio").addEventListener("change", actualizarInicio);
+    $("btn-continuar").onclick = () => {
+        const s = sesionGuardada();
+        if (!s) { actualizarInicio(); return; }
+        estado = s;
+        mostrarPantalla("quiz");
+        renderPregunta();
+    };
+    $("btn-descartar").onclick = () => {
+        const s = sesionGuardada();
+        if (s && s.respuestas.size > 0 && !confirm(`¿Descartar la ${NOMBRE_MODO[s.modo].toLowerCase()} en curso?`)) return;
+        borrarSesion();
+        actualizarInicio();
+    };
     $("temas-todos").onclick = () => { listaTemas.querySelectorAll("input").forEach(i => i.checked = true); actualizarInicio(); };
     $("temas-ninguno").onclick = () => { listaTemas.querySelectorAll("input").forEach(i => i.checked = false); actualizarInicio(); };
 
@@ -355,6 +426,10 @@
     let estado = null; // { modo, preguntas, idx, respuestas: Map<id, indice>, terminado }
 
     function empezar(preguntas, modo) {
+        // Hay una sola sesión guardada: empezar otra reemplaza la que estaba en curso.
+        const previa = sesionGuardada();
+        if (previa && previa.respuestas.size > 0
+            && !confirm(`Vas a descartar la ${NOMBRE_MODO[previa.modo].toLowerCase()} en curso (${previa.respuestas.size} de ${previa.preguntas.length} respondidas). ¿Empezar una nueva?`)) return;
         estado = { modo, preguntas, idx: 0, respuestas: new Map(), terminado: false };
         mostrarPantalla("quiz");
         renderPregunta();
@@ -426,6 +501,7 @@
                 nav.append(b);
             });
         }
+        guardarSesion();
     }
 
     function elegir(i) {
@@ -462,6 +538,7 @@
                 : "¿Finalizar el simulacro y ver la corrección?";
             if (!confirm(msg)) return;
             preguntas.forEach(p => { if (respuestas.has(p.id)) registrar(p.id, respuestas.get(p.id) === p.correcta); });
+            borrarSesion(); // ya quedó registrado en el historial: no se puede retomar
         } else if (respuestas.size === 0) {
             if (confirm("No respondiste ninguna pregunta. ¿Volver al inicio?")) volverInicio();
             return;
@@ -473,6 +550,7 @@
     $("btn-anterior").onclick = () => irA(estado.idx - 1);
     $("btn-siguiente").onclick = siguiente;
     $("btn-terminar").onclick = terminar;
+    $("btn-pausar").onclick = volverInicio;
 
     document.addEventListener("keydown", e => {
         if ($("pantalla-quiz").hidden || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -484,13 +562,6 @@
         else if (e.key === "ArrowLeft") irA(estado.idx - 1);
         else return;
         e.preventDefault();
-    });
-
-    window.addEventListener("beforeunload", e => {
-        if (estado && !estado.terminado && estado.modo === "simulacro" && estado.respuestas.size > 0) {
-            e.preventDefault();
-            e.returnValue = "";
-        }
     });
 
     // ---------- Resultado ----------
