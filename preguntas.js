@@ -1732,9 +1732,10 @@ const bancoPreguntas = [
       "f. Algunas de las anteriores",
       "g. Ninguna de las anteriores",
     ],
-    correcta: 4,
+    correcta: 3,
     explicacion:
-      "Las cuatro: la clave primaria se elige entre las candidatas (c), que provienen de los identificadores del conceptual y del lógico (a y b), e identifica unívocamente cada tupla (d).\n\nSegún la clave de respuestas.",
+      "Solo la d: una clave primaria siempre identifica un único registro. La a, la b y la c fallan por los autoincrementales, que se agregan en el físico: no fueron identificadores ni claves candidatas (ver #426 y #427).\n\nUna recopilación de alumnos marca 'todas', suponiendo que la clave primaria siempre sale de un identificador.",
+    dudosa: true,
   },
   {
     id: 422,
